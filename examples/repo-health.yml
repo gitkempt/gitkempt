@@ -1,0 +1,29 @@
+# Weekly health check of this repository, using only the built-in GITHUB_TOKEN.
+# No personal token, nothing leaves GitHub: the report is a job summary and an
+# artifact you download from the run page.
+#
+# Copy to .github/workflows/gitkempt.yml
+name: gitkempt
+
+on:
+  schedule:
+    - cron: '0 8 * * 1' # Mondays 08:00 UTC
+  workflow_dispatch:
+
+# Read-only. gitkempt never needs write access to scan.
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: gitkempt/gitkempt@main
+        id: gitkempt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitkempt-report
+          path: gitkempt-report

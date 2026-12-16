@@ -1,0 +1,67 @@
+name: gitkempt
+description: Health check for your GitHub repo, user or org. Finds stale branches, abandoned PRs, broken workflows and unused secrets. Read-only.
+author: gitkempt
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  target:
+    description: What to scan. `owner/repo`, a user or an org. Defaults to the current repository.
+    required: false
+    default: ${{ github.repository }}
+  token:
+    description: >
+      Token used for read-only API calls. The default GITHUB_TOKEN can only see the
+      current repository. To scan an org, pass a read-only fine-grained token or a
+      GitHub App token stored as a secret. See docs/PERMISSIONS.md.
+    required: false
+    default: ${{ github.token }}
+  out:
+    description: Folder for the HTML report.
+    required: false
+    default: gitkempt-report
+  fail-under:
+    description: Fail the job if the health score is below this number. Empty to never fail.
+    required: false
+    default: ''
+  args:
+    description: Extra CLI flags, for example `--pr-days 14 --include-forks`.
+    required: false
+    default: ''
+
+outputs:
+  score:
+    description: Health score, 0-100.
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: Grade, A-F.
+    value: ${{ steps.scan.outputs.grade }}
+  findings:
+    description: Number of findings.
+    value: ${{ steps.scan.outputs.findings }}
+  report-path:
+    description: Folder that holds index.html.
+    value: ${{ inputs.out }}
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        GK_TARGET: ${{ inputs.target }}
+        GK_OUT: ${{ inputs.out }}
+        GK_FAIL_UNDER: ${{ inputs.fail-under }}
+        GK_ARGS: ${{ inputs.args }}
+        NO_COLOR: '1'
+      run: |
+        set -euo pipefail
+        set -f # no glob expansion of user-supplied args
+        extra=()
+        if [ -n "$GK_FAIL_UNDER" ]; then extra+=(--fail-under "$GK_FAIL_UNDER"); fi
+        # GK_ARGS is split on spaces on purpose so several flags can be passed.
+        # shellcheck disable=SC2206
+        if [ -n "$GK_ARGS" ]; then extra+=($GK_ARGS); fi
+        node "$GITHUB_ACTION_PATH/bin/gitkempt.js" "$GK_TARGET" --out "$GK_OUT" "${extra[@]}"

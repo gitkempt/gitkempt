@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acme · gitkempt health report</title>
+<meta name="description" content="GitHub health report for acme: score 67/100.">
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--text:#1d1d1b;--muted:#6b6b66;--line:#e6e6e1;--good:#1f8a4c;--warn:#b7791f;--bad:#c53030;--accent:#2b59c3;--code:#f0f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1e1e1c;--text:#ecece8;--muted:#9b9b94;--line:#2e2e2b;--good:#48bb78;--warn:#ecc94b;--bad:#fc8181;--accent:#7aa2f7;--code:#2a2a27}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:40px 20px 64px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+header.top{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-bottom:24px}
+header.top b{color:var(--text);letter-spacing:.02em}
+.hero{display:grid;grid-template-columns:160px 1fr;gap:28px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+.hero h1{margin:0 0 4px;font-size:28px;line-height:1.2}
+.hero .kind{color:var(--muted);font-size:14px}
+.diagnosis{font-size:18px;margin:14px 0 10px}
+.grade{display:inline-block;font-weight:700;border-radius:8px;padding:2px 10px;margin-right:8px;color:var(--bg)}
+.grade.good{background:var(--good)}.grade.warn{background:var(--warn)}.grade.bad{background:var(--bad)}
+.pills{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--muted)}
+.ring{width:150px;height:150px}.ring circle{fill:none;stroke-width:12}.ring .track{stroke:var(--line)}.ring .value{stroke-linecap:round}
+.ring.good .value{stroke:var(--good)}.ring.warn .value{stroke:var(--warn)}.ring.bad .value{stroke:var(--bad)}
+.ring text{fill:var(--text);text-anchor:middle}.ring .num{font-size:34px;font-weight:700}.ring .of{font-size:12px;fill:var(--muted)}
+.areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:20px 0 36px}
+.area{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--text)}
+.area:hover{text-decoration:none;border-color:var(--muted)}
+.area-name{font-size:13px;color:var(--muted)}.area-score{font-size:26px;font-weight:700}
+.area.good .area-score{color:var(--good)}.area.warn .area-score{color:var(--warn)}.area.bad .area-score{color:var(--bad)}
+.area.skipped{opacity:.65}
+.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0}.meter span{display:block;height:100%;background:currentColor}
+.area.good .meter{color:var(--good)}.area.warn .meter{color:var(--warn)}.area.bad .meter{color:var(--bad)}
+.area-note{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:8px;align-items:center;margin:0 0 8px;font-size:13px;color:var(--muted)}
+.filters button{font:inherit;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer}
+.filters button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+section{margin:28px 0}
+h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.count{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px;font-weight:500}
+.findings{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.finding{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.finding:first-child{border-top:0}
+.sev{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:6px;padding:2px 0;text-align:center;height:fit-content}
+.sev.high{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.sev.medium{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.sev.low{background:var(--code);color:var(--muted)}
+.f-title{font-weight:600}.f-title a{color:var(--text)}
+.repo{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}
+.f-detail{color:var(--muted);font-size:14px}
+.f-fix{font-size:14px;margin-top:2px}.f-fix::before{content:"Suggested: ";font-weight:600}
+.empty{color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:12px 16px;margin:0}
+details.coverage{font-size:13px;color:var(--muted);margin-top:8px}details.coverage ul{margin:6px 0 0;padding-left:18px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{text-align:left;padding:8px 14px;border-top:1px solid var(--line)}th{font-size:12px;color:var(--muted);font-weight:600;border-top:0}
+td.num,th.num{text-align:right}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--muted)}
+.muted{color:var(--muted);font-size:13px}
+footer{margin-top:40px;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+@media (max-width:640px){.hero{grid-template-columns:1fr;text-align:center}.ring{margin:0 auto}.pills{justify-content:center}.finding{grid-template-columns:1fr}}
+@media print{.filters{display:none}body{background:#fff}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><b>gitkempt</b><span>GitHub health report · 2026-06-01</span></header>
+
+<div class="hero">
+  <svg class="ring warn" viewBox="0 0 120 120" role="img" aria-label="Health score 67 out of 100">
+  <circle cx="60" cy="60" r="52" class="track"/>
+  <circle cx="60" cy="60" r="52" class="value" stroke-dasharray="218.9 326.7" transform="rotate(-90 60 60)"/>
+  <text x="60" y="58" class="num">67</text><text x="60" y="80" class="of">/ 100</text>
+</svg>
+  <div>
+    <h1><a href="https://github.com/acme" style="color:inherit">acme</a></h1>
+    <div class="kind">Organization · 3 repos scanned · 5 people with access</div>
+    <p class="diagnosis"><span class="grade warn">D</span>Unhealthy. Plan a cleanup session.</p>
+    <div class="pills"><span class="pill">4 high</span><span class="pill">9 medium</span><span class="pill">8 low</span></div>
+  </div>
+</div>
+
+<div class="areas">
+<a class="area good" href="#area-repos"><div class="area-name">Repositories</div><div class="area-score">88</div><div class="meter"><span style="width:88%"></span></div><div class="area-note">1 finding</div></a>
+<a class="area good" href="#area-branches"><div class="area-name">Branches</div><div class="area-score">81</div><div class="meter"><span style="width:81%"></span></div><div class="area-note">3 findings</div><div class="area-note">Partial: 1 skipped</div></a>
+<a class="area good" href="#area-pulls"><div class="area-name">Pull requests</div><div class="area-score">85</div><div class="meter"><span style="width:85%"></span></div><div class="area-note">2 findings</div></a>
+<a class="area good" href="#area-issues"><div class="area-name">Issues</div><div class="area-score">96</div><div class="meter"><span style="width:96%"></span></div><div class="area-note">1 finding</div></a>
+<a class="area bad" href="#area-workflows"><div class="area-name">Workflows</div><div class="area-score">0</div><div class="meter"><span style="width:0%"></span></div><div class="area-note">7 findings, 3 high</div></a>
+<a class="area warn" href="#area-secrets"><div class="area-name">Secrets</div><div class="area-score">58</div><div class="meter"><span style="width:58%"></span></div><div class="area-note">4 findings, 1 high</div><div class="area-note">Partial: 1 skipped</div></a>
+<a class="area warn" href="#area-people"><div class="area-name">People &amp; access</div><div class="area-score">73</div><div class="meter"><span style="width:73%"></span></div><div class="area-note">3 findings</div></a>
+</div>
+
+<div class="filters" role="group" aria-label="Filter by severity">Show:
+  <button type="button" data-filter="all" aria-pressed="true">All</button>
+  <button type="button" data-filter="high" aria-pressed="false">High</button>
+  <button type="button" data-filter="medium" aria-pressed="false">Medium+</button>
+</div>
+
+<section id="area-repos"><h2>Repositories <span class="count">1</span></h2><ul class="findings"><li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/legacy">No pushes in 700 days</a> <span class="repo">acme/legacy</span></div><div class="f-detail">Last push 2024-07-01. Unused repos still cost attention, Actions minutes and security alerts.</div><div class="f-fix">Archive it if nobody needs it, so it becomes read-only and drops out of searches.</div></div></li></ul></section>
+<section id="area-branches"><h2>Branches <span class="count">3</span></h2><ul class="findings"><li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/tree/spike%2Fold-idea">Branch <code>spike/old-idea</code> untouched for 400 days</a> <span class="repo">acme/api</span></div><div class="f-detail">1 commit(s) not in <code>main</code>, 80 behind. No open PR.</div><div class="f-fix">Open a PR if the work still matters, otherwise delete it (it can be restored from the commit sha).</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/tree/feature%2Fdone">Branch <code>feature/done</code> is already merged</a> <span class="repo">acme/api</span></div><div class="f-detail">Every commit is already in <code>main</code>.</div><div class="f-fix">Delete it. Enable &quot;Automatically delete head branches&quot; in repo settings to stop this coming back.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/tree/feature%2Fsquashed">Branch <code>feature/squashed</code> is already merged</a> <span class="repo">acme/api</span></div><div class="f-detail">Its work landed through #9 on 2026-05-02.</div><div class="f-fix">Delete it. Enable &quot;Automatically delete head branches&quot; in repo settings to stop this coming back.</div></div></li></ul><details class="coverage"><summary>1 place could not be checked</summary><ul><li><b>acme/legacy</b>: branches not available (empty repository)</li></ul></details></section>
+<section id="area-pulls"><h2>Pull requests <span class="count">2</span></h2><ul class="findings"><li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/pull/15">PR #15 idle for 120 days</a> <span class="repo">acme/api</span></div><div class="f-detail">&quot;Bump lodash&quot; by @dependabot[bot], opened by a bot.</div><div class="f-fix">Bot PRs pile up: merge, close, or tune the bot config.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/pull/12">PR #12 idle for 45 days</a> <span class="repo">acme/api</span></div><div class="f-detail">&quot;Add caching layer&quot; by @dana.</div><div class="f-fix">Ping the author, merge it, or close it with a note.</div></div></li></ul></section>
+<section id="area-issues"><h2>Issues <span class="count">1</span></h2><ul class="findings"><li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-asc">7 issues with no activity in 180+ days</a> <span class="repo">acme/api</span></div><div class="f-detail">Oldest: #106 &quot;Old idea 6&quot; (306 days).</div><div class="f-fix">Triage in one sitting: close what is done or won&#39;t happen, label the rest.</div></div></li></ul></section>
+<section id="area-workflows"><h2>Workflows <span class="count">7</span></h2><ul class="findings"><li class="finding" data-sev="high"><span class="sev high">high</span><div><div class="f-title"><a href="https://github.com/acme/api/actions/runs/1">Workflow &quot;Deploy&quot; failed its last 4 runs</a> <span class="repo">acme/api</span></div><div class="f-detail">On <code>main</code>. Last failure 2026-05-31. A red build people ignore hides real breakage.</div><div class="f-fix">Fix it or disable it. If it only fails on schedule, check expired credentials or retired runners.</div></div></li>
+<li class="finding" data-sev="high"><span class="sev high">high</span><div><div class="f-title"><a href="https://github.com/acme/api/blob/main/.github/workflows/ci.yml#L9">Outdated <code>actions/upload-artifact@v3</code></a> <span class="repo">acme/api</span></div><div class="f-detail">.github/workflows/ci.yml:9. v1-v3 were shut down; jobs using them fail.</div><div class="f-fix">Upgrade to <code>actions/upload-artifact@v4</code> or later.</div></div></li>
+<li class="finding" data-sev="high"><span class="sev high">high</span><div><div class="f-title"><a href="https://github.com/acme/api/blob/main/.github/workflows/ci.yml#L5">Runner <code>ubuntu-20.04</code> is retired in April 2025</a> <span class="repo">acme/api</span></div><div class="f-detail">.github/workflows/ci.yml:5. Jobs on retired images never start.</div><div class="f-fix">Switch to a current image such as <code>ubuntu-latest</code>.</div></div></li>
+<li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/blob/main/.github/workflows/ci.yml#L7">Outdated <code>actions/checkout@v3</code></a> <span class="repo">acme/api</span></div><div class="f-detail">.github/workflows/ci.yml:7. v1-v3 run on Node 12/16, which GitHub removed from runners.</div><div class="f-fix">Upgrade to <code>actions/checkout@v4</code> or later.</div></div></li>
+<li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/blob/main/.github/workflows/ci.yml#L10">Deprecated workflow command in .github/workflows/ci.yml</a> <span class="repo">acme/api</span></div><div class="f-detail">Line 10. <code>::set-output</code> is deprecated; write to $GITHUB_OUTPUT instead.</div><div class="f-fix">Use the environment files described in the GitHub Actions docs.</div></div></li>
+<li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/blob/main/.github/workflows/deploy.yml#L10"><code>actions-rs/toolchain@v1</code> is archived</a> <span class="repo">acme/api</span></div><div class="f-detail">.github/workflows/deploy.yml:10. actions-rs is archived and unmaintained.</div><div class="f-fix">Replace it with a maintained alternative.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/actions/workflows/nightly.yml">Workflow &quot;Nightly&quot; was disabled for inactivity</a> <span class="repo">acme/api</span></div><div class="f-detail">GitHub turns off scheduled workflows after 60 days without repo activity.</div><div class="f-fix">Delete the file if it is no longer needed, or re-enable it.</div></div></li></ul></section>
+<section id="area-secrets"><h2>Secrets <span class="count">4</span></h2><ul class="findings"><li class="finding" data-sev="high"><span class="sev high">high</span><div><div class="f-title"><a href="https://github.com/organizations/acme/settings/secrets/actions">Org secret <code>SLACK_WEBHOOK</code> is not used by any repo that can see it</a></div><div class="f-detail">Visible to 2 selected repo(s); none of the 2 scanned reference it.</div><div class="f-fix">Delete it, and revoke the credential at its source.</div></div></li>
+<li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/acme/api/settings/secrets/actions">Secret <code>OLD_AWS_KEY</code> is not referenced by any workflow</a> <span class="repo">acme/api</span></div><div class="f-detail">Unused secrets are credentials nobody watches. Dependabot and environment secrets are listed separately and not checked.</div><div class="f-fix">Delete it, and revoke the credential at its source.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/acme/api/settings/secrets/actions">Secret <code>NPM_TOKEN</code> not rotated in 500 days</a> <span class="repo">acme/api</span></div><div class="f-detail">Last updated 2025-01-17.</div><div class="f-fix">Rotate it, or move to OIDC so there is no long-lived secret to rotate.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/organizations/acme/settings/secrets/actions">Org secret <code>ORG_SHARED</code> is shared with every repo</a></div><div class="f-detail">Any new repo, and any workflow in it, can read this secret.</div><div class="f-fix">Restrict it to the repos that use it.</div></div></li></ul><details class="coverage"><summary>1 place could not be checked</summary><ul><li><b>acme/web</b>: token can&#39;t read repository secrets (needs more permissions)</li></ul></details></section>
+<section id="area-people"><h2>People &amp; access <span class="count">3</span></h2><ul class="findings"><li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/ghost-admin">@ghost-admin has no visible activity in 90 days</a></div><div class="f-detail">admin. No commits, PRs or issues in the scanned repos. Activity in private repos the token can&#39;t see, reviews and comments are not counted.</div><div class="f-fix">Confirm they still need access; remove it or lower it to read if not.</div></div></li>
+<li class="finding" data-sev="medium"><span class="sev medium">medium</span><div><div class="f-title"><a href="https://github.com/contractor">@contractor has no visible activity in 90 days</a></div><div class="f-detail">outside collaborator. No commits, PRs or issues in the scanned repos. Activity in private repos the token can&#39;t see, reviews and comments are not counted.</div><div class="f-fix">Confirm they still need access; remove it or lower it to read if not.</div></div></li>
+<li class="finding" data-sev="low"><span class="sev low">low</span><div><div class="f-title"><a href="https://github.com/quiet">@quiet has no visible activity in 90 days</a></div><div class="f-detail">member. No commits, PRs or issues in the scanned repos. Activity in private repos the token can&#39;t see, reviews and comments are not counted.</div><div class="f-fix">Confirm they still need access; remove it or lower it to read if not.</div></div></li></ul></section>
+
+<section id="repos">
+<h2>Repositories <span class="count">3</span></h2>
+<table><thead><tr><th>Repository</th><th>Default branch</th><th>Last push</th><th class="num">Findings</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/acme/api">acme/api</a></td><td>main</td><td>2026-05-30</td><td class="num">15</td></tr>
+<tr><td><a href="https://github.com/acme/legacy">acme/legacy</a></td><td>main</td><td>2024-07-01</td><td class="num">1</td></tr>
+<tr><td><a href="https://github.com/acme/web">acme/web</a> <span class="tag">private</span></td><td>main</td><td>2026-05-30</td><td class="num">0</td></tr>
+</tbody></table>
+<p class="muted">Not scanned: 2 repo(s) that are forks or archived. Use <code>--include-forks</code> or <code>--include-archived</code> to include them.</p>
+</section>
+
+<footer>
+Generated by <a href="https://github.com/gitkempt/gitkempt">gitkempt</a> demo on 2026-06-01 12:00 UTC with read-only API calls. Nothing was changed and no data left the machine that ran it.
+Thresholds: branches 90d, PRs 30d, issues 180d, repos 365d, people 90d.
+</footer>
+</main>
+<script>
+document.querySelectorAll('.filters button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var f = b.dataset.filter;
+    document.querySelectorAll('.filters button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    document.querySelectorAll('.finding').forEach(function (li) {
+      var s = li.dataset.sev;
+      li.hidden = !(f === 'all' || s === 'high' || (f === 'medium' && s === 'medium'));
+    });
+  });
+});
+</script>
+</body>
+</html>
