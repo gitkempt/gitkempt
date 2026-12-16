@@ -4,8 +4,9 @@ Keep your GitHub tidy. Find stale branches, abandoned PRs, broken workflows and 
 
 gitkempt gives a repository, a user account or a whole organization a health
 check: a 0-100 score, a grade, and a list of what to clean up and why. It is
-**read-only**, has **zero dependencies**, and talks to **nobody but the GitHub
-API**.
+**read-only, always**: it never deletes, changes or creates anything on
+GitHub. It only reports, and you decide what to do. It has **zero
+dependencies** and talks to **nobody but the GitHub API**.
 
 ```
 gitkempt health check for acme (org, 3 repos)
@@ -132,11 +133,13 @@ GET https://api.github.com/repos/my-org/api/branches?per_page=100
 **Read-only in the code, not just by convention.**
 
 - All network traffic goes through one small file, [`src/github.js`](src/github.js).
-- That client refuses any request that isn't `GET` unless writes were
-  explicitly unlocked, and it refuses any host other than `api.github.com`.
-- Writes are unlocked in exactly one place: `--prune-merged`, after you answer
-  `y` for a repo. Grep for `allowWrites` to see it.
-- A test runs a full scan and asserts that every request was a `GET` to
+- That client can only send `GET` requests. There is no delete, post or
+  update method, no flag to enable one, and it refuses any host other than
+  `api.github.com`.
+- There is no cleanup feature at all. gitkempt tells you what to clean up;
+  you do it yourself, in GitHub, when you decide to.
+- Tests check that the client has no write methods, that the source code
+  contains no write calls, and that a full scan only sends `GET` requests to
   `api.github.com`.
 
 **Nothing leaves your machine.** No telemetry, no backend, no analytics in
@@ -157,16 +160,6 @@ The same command works for all three, but they see different things:
 | People | members + outside collaborators | direct collaborators | direct collaborators |
 
 The report always says which checks ran and which were skipped.
-
-## Clean up (opt-in)
-
-```sh
-gitkempt my-org --prune-merged
-```
-
-Lists the branches that are already merged, repo by repo, and deletes them
-only if you answer `y`. Branches with an open PR and protected branches are
-never touched. Use `--yes` only in automation you trust.
 
 ## Development
 

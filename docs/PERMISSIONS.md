@@ -6,11 +6,10 @@ written to a folder on the machine (or runner) that ran it. The source is small
 and has zero dependencies, so you can check this yourself in a few minutes:
 every network call goes through [`src/github.js`](../src/github.js).
 
-The HTTP client refuses anything that isn't a `GET` to `api.github.com`. The
-only time writes are unlocked is when you pass `--prune-merged` and confirm,
-to delete branches that are already merged. Run with `--log-requests` to see
-every call. The strongest guarantee is a read-only token, because then GitHub
-itself rejects writes.
+gitkempt never deletes, changes or creates anything. The HTTP client can only
+send `GET` requests to `api.github.com`; there is no option to do anything
+else. Run with `--log-requests` to see every call. For extra peace of mind use
+a read-only token, so GitHub itself would reject any write.
 
 ## Three ways to run it, from least to most access
 

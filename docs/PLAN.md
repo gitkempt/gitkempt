@@ -15,8 +15,8 @@ gitkempt <owner/repo>     # one repository
 
 ## Principles
 
-- **Read-only by default.** Nothing is changed unless you pass an explicit
-  cleanup flag, and even then gitkempt asks before each change.
+- **Read-only, always.** gitkempt never deletes, changes or creates anything
+  on GitHub. It reports and suggests; people act. There is no cleanup mode.
 - **Zero runtime dependencies.** Node 18+ and a GitHub token. Easy to audit,
   easy to run with `npx`.
 - **Degrade gracefully.** If the token can't see something (secrets,
@@ -63,11 +63,6 @@ Start at 100. Each finding subtracts points by severity (high 6, medium 3,
 low 1), capped per area so one noisy area can't sink the whole score. The
 score is normalised by repo count so big orgs aren't punished for size.
 
-## Cleanup (opt-in)
-
-`--prune-merged` offers to delete branches that are fully merged, one repo at a
-time, with a y/N prompt (or `--yes` for CI). Nothing else is deleted in the MVP.
-
 ## Trust: run where the data already lives
 
 Many people (rightly) won't paste a work token into a random tool. So the
@@ -79,9 +74,9 @@ GitHub Action is a first-class way to run gitkempt, not an extra:
 - For org scans, a read-only fine-grained token or GitHub App token stored as
   an org secret. `docs/PERMISSIONS.md` lists the exact permission per check.
 - No telemetry, no backend, zero dependencies; one file makes all API calls.
-- The HTTP client refuses non-GET requests and other hosts unless cleanup is
-  explicitly unlocked, `--log-requests` shows every call, and a test asserts a
-  full scan is GET-only.
+- The HTTP client can only send GET requests to api.github.com, with no way to
+  enable anything else. `--log-requests` shows every call, and tests assert
+  there are no write methods or write calls anywhere.
 
 ## Out of scope for MVP, next steps
 
@@ -89,4 +84,3 @@ GitHub Action is a first-class way to run gitkempt, not an extra:
   built from this repo.
 - GraphQL fast path for large orgs.
 - Trend over time (compare with last report).
-- Closing stale PRs/issues with a comment, archiving stale repos.

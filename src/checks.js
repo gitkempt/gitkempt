@@ -41,7 +41,7 @@ export function checkBranches(data, opts, now) {
   const out = [];
 
   // Squash/rebase merges leave the branch "ahead" even though the work landed.
-  // A merged PR whose head sha equals the branch tip means it's safe to delete.
+  // A merged PR whose head sha equals the branch tip means the work landed.
   const mergedHeads = new Map();
   if (parts.closedPulls?.ok) {
     for (const pr of parts.closedPulls.value) {
@@ -69,7 +69,6 @@ export function checkBranches(data, opts, now) {
           branch: b.name,
           sha: b.sha,
           merged: true,
-          prunable: true,
         }),
       );
       continue;

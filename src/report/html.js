@@ -125,7 +125,7 @@ h2{font-size:18px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
 .f-title{font-weight:600}.f-title a{color:var(--text)}
 .repo{font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}
 .f-detail{color:var(--muted);font-size:14px}
-.f-fix{font-size:14px;margin-top:2px}.f-fix::before{content:"Fix: ";font-weight:600}
+.f-fix{font-size:14px;margin-top:2px}.f-fix::before{content:"Suggested: ";font-weight:600}
 .empty{color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:12px 16px;margin:0}
 details.coverage{font-size:13px;color:var(--muted);margin-top:8px}details.coverage ul{margin:6px 0 0;padding-left:18px}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}

@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { findUses, majorOf, findRunners, findSecretRefs, inheritsSecrets, hasDynamicSecretAccess } from '../src/workflow-parse.js';
 import { parseNextLink, mapLimit, GitHubClient } from '../src/github.js';
 import { score, grade } from '../src/score.js';
-import { findToken, main, pruneMerged } from '../src/cli.js';
-import { colors } from '../src/report/terminal.js';
+import { findToken, main } from '../src/cli.js';
 import { FakeGitHub } from './fake-github.js';
 
 test('findUses parses refs and ignores local and docker actions', () => {
@@ -121,38 +120,43 @@ test('cli prints a report, writes files and honours --fail-under', async () => {
   assert.match(await readFile(`${dir}/summary.md`, 'utf8'), /## gitkempt/);
 });
 
-test('prune refuses without a terminal or --yes, re-checks the branch, and deletes only merged branches', async () => {
-  const report = {
-    findings: [
-      { repo: 'acme/api', branch: 'feature/done', sha: 'a1', prunable: true },
-      { repo: 'acme/api', branch: 'feature/moved', sha: 'old-sha', prunable: true },
-      { repo: 'acme/api', branch: 'spike/old', prunable: false },
-    ],
-  };
-  const client = new FakeGitHub();
-  const c = colors(false);
-  const out = sink();
-  assert.equal(await pruneMerged(client, report, { yes: false, stdout: out, stderr: out, c, input: { isTTY: false } }), 1);
-  assert.equal(client.deleted.length, 0);
-  await pruneMerged(client, report, { yes: true, stdout: out, stderr: out, c });
-  assert.deepEqual(client.deleted, ['/repos/acme/api/git/refs/heads/feature/done']);
-  assert.match(out.text, /kept\s+feature\/moved: it changed since the scan/);
-});
-
-test('client refuses writes unless explicitly allowed', async () => {
+test('client can only send GET: no write methods, no way to add one', async () => {
   const methods = [];
   const fetchImpl = async (url, init) => {
     methods.push(init.method);
-    return new Response(null, { status: 204 });
+    assert.equal(init.body, undefined, 'never sends a body');
+    return new Response('[]');
   };
   const c = new GitHubClient({ fetchImpl });
-  await assert.rejects(c.delete('/repos/a/b/git/refs/heads/x'), /read-only/);
-  await assert.rejects(c.request('POST', '/repos/a/b/issues'), /read-only/);
-  await assert.rejects(c.request('PATCH', '/repos/a/b'), /read-only/);
-  assert.deepEqual(methods, [], 'nothing reached the network');
-  c.allowWrites();
-  await c.delete('/repos/a/b/git/refs/heads/x');
-  assert.deepEqual(methods, ['DELETE']);
+  for (const m of ['request', 'delete', 'post', 'put', 'patch', 'allowWrites']) {
+    assert.equal(typeof c[m], 'undefined', `client has no ${m}()`);
+  }
+  assert.throws(() => {
+    'use strict';
+    GitHubClient.prototype.delete = () => {};
+  }, TypeError);
+  await c.get('/repos/a/b');
+  await c.paginate('/repos/a/b/branches');
+  assert.deepEqual([...new Set(methods)], ['GET']);
+});
+
+test('source code contains no write calls to GitHub', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const files = [];
+  const walk = async (dir) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) await walk(p);
+      else if (p.endsWith('.js')) files.push(p);
+    }
+  };
+  await walk(new URL('../src', import.meta.url).pathname);
+  await walk(new URL('../bin', import.meta.url).pathname);
+  for (const f of files) {
+    const src = await readFile(f, 'utf8');
+    assert.doesNotMatch(src, /['"`](DELETE|POST|PUT|PATCH)['"`]/, `${f} mentions a write method`);
+    if (!f.endsWith('github.js')) assert.doesNotMatch(src, /\bfetch\(/, `${f} makes its own HTTP calls`);
+  }
 });
 
 test('client only talks to the GitHub API host', async () => {

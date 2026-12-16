@@ -1,7 +1,6 @@
 import { parseArgs } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { mkdir, writeFile, readFile, appendFile } from 'node:fs/promises';
-import { createInterface } from 'node:readline/promises';
 import path from 'node:path';
 import { GitHubClient } from './github.js';
 import { scan, DEFAULTS } from './scan.js';
@@ -48,9 +47,8 @@ Scope
   --include-archived      Also scan archived repos
   --max-repos <n>         Scan at most n repos (default ${DEFAULTS.maxRepos})
 
-Cleanup (opt-in, asks before every change)
-  --prune-merged          Offer to delete branches that are already merged
-  --yes                   Don't ask; needed for --prune-merged without a terminal
+gitkempt never changes anything on GitHub. It only reads, and writes the
+report to your disk.
 
   -h, --help              Show this help
   -v, --version           Show version
@@ -104,8 +102,6 @@ export async function main(argv, { env = process.env, stdout = process.stdout, s
       'include-forks': { type: 'boolean' },
       'include-archived': { type: 'boolean' },
       'max-repos': { type: 'string' },
-      'prune-merged': { type: 'boolean' },
-      yes: { type: 'boolean', short: 'y' },
     },
   });
 
@@ -145,7 +141,7 @@ export async function main(argv, { env = process.env, stdout = process.stdout, s
   if (!client) {
     const { token, source } = findToken(env);
     if (!token) stderr.write(c.yellow('No token found: running anonymously (public data only, 60 requests/hour).\n'));
-    else if (!values.quiet) stderr.write(c.dim(`Using token from ${source}. Read-only calls only.\n`));
+    else if (!values.quiet) stderr.write(c.dim(`Using token from ${source}. Read-only: gitkempt only sends GET requests.\n`));
     const onRequest = values['log-requests'] ? (method, url) => stderr.write(`${method} ${url}\n`) : undefined;
     client = new GitHubClient({ token, userAgent: `gitkempt/${v}`, onRequest });
   }
@@ -182,74 +178,9 @@ export async function main(argv, { env = process.env, stdout = process.stdout, s
     await appendFile(env.GITHUB_OUTPUT, `score=${report.score.value}\ngrade=${report.score.grade}\nfindings=${report.findings.length}\n`);
   }
 
-  if (values['prune-merged']) {
-    const code = await pruneMerged(client, report, { yes: values.yes, stdout, stderr, c });
-    if (code) return code;
-  }
-
   if (failUnder !== undefined && report.score.value < failUnder) {
     stderr.write(`Score ${report.score.value} is below --fail-under ${failUnder}.\n`);
     return 2;
-  }
-  return 0;
-}
-
-/** Delete merged branches, one repo at a time, after confirmation. */
-export async function pruneMerged(client, report, { yes, stdout, stderr, c, input = process.stdin }) {
-  const byRepo = new Map();
-  for (const f of report.findings) {
-    if (!f.prunable) continue;
-    if (!byRepo.has(f.repo)) byRepo.set(f.repo, []);
-    byRepo.get(f.repo).push({ branch: f.branch, sha: f.sha });
-  }
-  if (!byRepo.size) {
-    stdout.write('No merged branches to prune.\n');
-    return 0;
-  }
-  if (!yes && !input.isTTY) {
-    stderr.write('--prune-merged needs a terminal to confirm, or --yes.\n');
-    return 1;
-  }
-  const rl = yes ? null : createInterface({ input, output: stdout });
-  let unlocked = false;
-  try {
-    for (const [repo, branches] of byRepo) {
-      stdout.write(`\n${c.bold(repo)}: ${branches.length} merged branch(es)\n${branches.map((b) => `  - ${b.branch}`).join('\n')}\n`);
-      if (rl) {
-        const answer = (await rl.question('Delete these branches? [y/N] ')).trim().toLowerCase();
-        if (answer !== 'y' && answer !== 'yes') {
-          stdout.write('Skipped.\n');
-          continue;
-        }
-      }
-      // The only place gitkempt ever enables writes, after confirmation.
-      if (!unlocked) {
-        client.allowWrites?.();
-        unlocked = true;
-      }
-      for (const { branch: b, sha } of branches) {
-        const ref = b.split('/').map(encodeURIComponent).join('/');
-        try {
-          // Re-check right before deleting: if someone pushed since the scan,
-          // the branch is no longer the merged commit we reported. Leave it.
-          const current = await client.get(`/repos/${repo}/branches/${ref}`);
-          if (sha && current?.commit?.sha !== sha) {
-            stdout.write(`  ${c.yellow('kept')}    ${b}: it changed since the scan\n`);
-            continue;
-          }
-          if (current?.protected) {
-            stdout.write(`  ${c.yellow('kept')}    ${b}: it is protected\n`);
-            continue;
-          }
-          await client.delete(`/repos/${repo}/git/refs/heads/${ref}`);
-          stdout.write(`  ${c.green('deleted')} ${b}\n`);
-        } catch (e) {
-          stdout.write(`  ${c.red('failed')}  ${b}: ${e.message}\n`);
-        }
-      }
-    }
-  } finally {
-    rl?.close();
   }
   return 0;
 }

@@ -74,8 +74,6 @@ export function fixtures() {
       { name: 'feature/just-created', commit: { sha: 'm1' }, protected: false },
     ],
     '/repos/acme/api/compare/main...feature%2Fjust-created': { ahead_by: 0, behind_by: 0, status: 'identical', commits: [] },
-    '/repos/acme/api/branches/feature/done': { name: 'feature/done', commit: { sha: 'a1' }, protected: false },
-    '/repos/acme/api/branches/feature/moved': { name: 'feature/moved', commit: { sha: 'new-sha' }, protected: false },
     '/repos/acme/api/compare/main...feature%2Fdone': { ahead_by: 0, behind_by: 4, status: 'behind', commits: [] },
     '/repos/acme/api/compare/main...feature%2Fsquashed': { ahead_by: 3, behind_by: 1, status: 'diverged', commits: [{ sha: 'x', commit: { committer: { date: daysAgo(20) } } }] },
     '/repos/acme/api/commits/a2': { commit: { committer: { date: daysAgo(20) } } },
@@ -173,7 +171,6 @@ export class FakeGitHub {
     this.data = data;
     this.requests = 0;
     this.calls = [];
-    this.deleted = [];
   }
 
   lookup(path, params = {}) {
@@ -203,10 +200,4 @@ export class FakeGitHub {
     return key ? data[key] ?? [] : data;
   }
 
-  async delete(path) {
-    this.requests++;
-    this.calls.push(['DELETE', path]);
-    this.deleted.push(path);
-    return null;
-  }
 }
