@@ -109,19 +109,39 @@ Useful flags:
 
 ## Your token, your machine
 
-People are rightly careful about giving tokens to tools. gitkempt is built
-for that:
+People are rightly careful about giving tools a token, especially at work.
+You shouldn't have to trust a promise, so gitkempt is built to be checked:
 
-- **Read-only.** Every check uses GET requests. The one opt-in cleanup
-  (`--prune-merged`) asks before each repo.
-- **Nothing leaves your machine.** No telemetry, no backend. The only host it
-  talks to is `api.github.com`. All requests go through one small file,
-  [`src/github.js`](src/github.js).
-- **Least privilege.** A fine-grained token with read-only permissions is
-  enough, and [`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) lists exactly which
-  permission each check needs. Missing permissions skip a check, they don't
-  break the scan.
-- **No dependencies.** Nothing to audit but this repo.
+**Don't trust us, let GitHub enforce it.** Give gitkempt a token that *can't*
+write. In the Action, declare `permissions:` with only `read` values; with a
+local run, use a fine-grained token with only read permissions
+([`docs/PERMISSIONS.md`](docs/PERMISSIONS.md) lists which one each check
+needs). Then even a bug, or a malicious version, would get a 403 from GitHub if
+it tried to change something.
+
+**Watch every request.** `--log-requests` prints each call (method and URL)
+as it happens:
+
+```
+$ gitkempt my-org/api --log-requests
+GET https://api.github.com/repos/my-org/api
+GET https://api.github.com/repos/my-org/api/branches?per_page=100
+...
+```
+
+**Read-only in the code, not just by convention.**
+
+- All network traffic goes through one small file, [`src/github.js`](src/github.js).
+- That client refuses any request that isn't `GET` unless writes were
+  explicitly unlocked, and it refuses any host other than `api.github.com`.
+- Writes are unlocked in exactly one place: `--prune-merged`, after you answer
+  `y` for a repo. Grep for `allowWrites` to see it.
+- A test runs a full scan and asserts that every request was a `GET` to
+  `api.github.com`.
+
+**Nothing leaves your machine.** No telemetry, no backend, no analytics in
+the HTML report (it loads nothing from the internet). Zero dependencies, so
+there is no supply chain to audit beyond this repo.
 
 ## Org vs user vs repo
 

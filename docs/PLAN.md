@@ -79,9 +79,14 @@ GitHub Action is a first-class way to run gitkempt, not an extra:
 - For org scans, a read-only fine-grained token or GitHub App token stored as
   an org secret. `docs/PERMISSIONS.md` lists the exact permission per check.
 - No telemetry, no backend, zero dependencies; one file makes all API calls.
+- The HTTP client refuses non-GET requests and other hosts unless cleanup is
+  explicitly unlocked, `--log-requests` shows every call, and a test asserts a
+  full scan is GET-only.
 
 ## Out of scope for MVP, next steps
 
+- Publish to npm from CI with provenance, so anyone can verify the package was
+  built from this repo.
 - GraphQL fast path for large orgs.
 - Trend over time (compare with last report).
 - Closing stale PRs/issues with a comment, archiving stale repos.

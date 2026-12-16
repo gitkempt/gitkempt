@@ -136,3 +136,50 @@ test('prune refuses without a terminal or --yes, and deletes only merged branche
   await pruneMerged(client, report, { yes: true, stdout: out, stderr: out, c });
   assert.deepEqual(client.deleted, ['/repos/acme/api/git/refs/heads/feature/done']);
 });
+
+test('client refuses writes unless explicitly allowed', async () => {
+  const methods = [];
+  const fetchImpl = async (url, init) => {
+    methods.push(init.method);
+    return new Response(null, { status: 204 });
+  };
+  const c = new GitHubClient({ fetchImpl });
+  await assert.rejects(c.delete('/repos/a/b/git/refs/heads/x'), /read-only/);
+  await assert.rejects(c.request('POST', '/repos/a/b/issues'), /read-only/);
+  await assert.rejects(c.request('PATCH', '/repos/a/b'), /read-only/);
+  assert.deepEqual(methods, [], 'nothing reached the network');
+  c.allowWrites();
+  await c.delete('/repos/a/b/git/refs/heads/x');
+  assert.deepEqual(methods, ['DELETE']);
+});
+
+test('client only talks to the GitHub API host', async () => {
+  const c = new GitHubClient({ fetchImpl: async () => new Response('[]') });
+  await assert.rejects(c.get('https://example.com/steal'), /only talks to/);
+});
+
+test('a full CLI scan through the real client sends only GET requests to api.github.com', async () => {
+  const { mkdtemp } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const fake = new FakeGitHub();
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url);
+    seen.push(`${init.method} ${u.origin}`);
+    try {
+      const params = Object.fromEntries(u.searchParams);
+      const data = fake.lookup(decodeURIComponent(u.pathname).replace(/\/compare\/main\.\.\.(.+)$/, (m, b) => `/compare/main...${encodeURIComponent(b)}`), params);
+      return new Response(JSON.stringify(data), { status: 200 });
+    } catch (e) {
+      return new Response(JSON.stringify({ message: e.message }), { status: e.status ?? 500 });
+    }
+  };
+  const client = new GitHubClient({ token: 't', fetchImpl });
+  const dir = await mkdtemp(`${tmpdir()}/gk-`);
+  const out = sink();
+  const code = await main(['acme', '--out', dir], { env: {}, stdout: out, stderr: out, client });
+  assert.equal(code, 0);
+  assert.ok(seen.length > 20);
+  assert.deepEqual([...new Set(seen)], ['GET https://api.github.com']);
+  assert.match(out.text, /Read-only: nothing was changed/);
+});

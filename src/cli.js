@@ -32,6 +32,7 @@ Output
   --quiet                 Only print the score line
   --fail-under <score>    Exit with code 2 if the score is below this (for CI)
   --no-color              Disable colors (also honours NO_COLOR)
+  --log-requests          Print every API request (method and URL) to stderr
 
 Thresholds (days)
   --branch-days <n>       Unmerged branch is stale after n days (default ${DEFAULTS.branchStaleDays})
@@ -92,6 +93,7 @@ export async function main(argv, { env = process.env, stdout = process.stdout, s
       quiet: { type: 'boolean', short: 'q' },
       'fail-under': { type: 'string' },
       'no-color': { type: 'boolean' },
+      'log-requests': { type: 'boolean' },
       'branch-days': { type: 'string' },
       'pr-days': { type: 'string' },
       'issue-days': { type: 'string' },
@@ -144,7 +146,8 @@ export async function main(argv, { env = process.env, stdout = process.stdout, s
     const { token, source } = findToken(env);
     if (!token) stderr.write(c.yellow('No token found: running anonymously (public data only, 60 requests/hour).\n'));
     else if (!values.quiet) stderr.write(c.dim(`Using token from ${source}. Read-only calls only.\n`));
-    client = new GitHubClient({ token, userAgent: `gitkempt/${v}` });
+    const onRequest = values['log-requests'] ? (method, url) => stderr.write(`${method} ${url}\n`) : undefined;
+    client = new GitHubClient({ token, userAgent: `gitkempt/${v}`, onRequest });
   }
 
   const progress = (e) => {
@@ -208,6 +211,7 @@ export async function pruneMerged(client, report, { yes, stdout, stderr, c, inpu
     return 1;
   }
   const rl = yes ? null : createInterface({ input, output: stdout });
+  let unlocked = false;
   try {
     for (const [repo, branches] of byRepo) {
       stdout.write(`\n${c.bold(repo)}: ${branches.length} merged branch(es)\n${branches.map((b) => `  - ${b}`).join('\n')}\n`);
@@ -217,6 +221,11 @@ export async function pruneMerged(client, report, { yes, stdout, stderr, c, inpu
           stdout.write('Skipped.\n');
           continue;
         }
+      }
+      // The only place gitkempt ever enables writes, after confirmation.
+      if (!unlocked) {
+        client.allowWrites?.();
+        unlocked = true;
       }
       for (const b of branches) {
         try {

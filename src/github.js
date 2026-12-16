@@ -12,8 +12,15 @@ export class GitHubError extends Error {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+export class ReadOnlyError extends Error {}
+
+/**
+ * The client is read-only unless `allowWrites()` is called. Only the opt-in
+ * cleanup (--prune-merged, after confirmation) ever calls it, so a normal scan
+ * can't change anything even if a bug tried to.
+ */
 export class GitHubClient {
-  constructor({ token, baseUrl = API, fetchImpl = globalThis.fetch, userAgent = 'gitkempt' } = {}) {
+  constructor({ token, baseUrl = API, fetchImpl = globalThis.fetch, userAgent = 'gitkempt', onRequest } = {}) {
     this.token = token;
     this.baseUrl = baseUrl.replace(/\/$/, '');
     this.fetch = fetchImpl;
@@ -21,6 +28,12 @@ export class GitHubClient {
     this.requests = 0;
     this.rateRemaining = null;
     this.rateReset = null;
+    this.writesAllowed = false;
+    this.onRequest = onRequest;
+  }
+
+  allowWrites() {
+    this.writesAllowed = true;
   }
 
   url(path, params) {
@@ -32,6 +45,14 @@ export class GitHubClient {
   }
 
   async request(method, path, { params, body, retries = 2 } = {}) {
+    if (method !== 'GET' && !this.writesAllowed) {
+      throw new ReadOnlyError(`refusing ${method} ${path}: gitkempt is read-only unless you opt in to cleanup`);
+    }
+    const url = this.url(path, params);
+    if (new URL(url).origin !== new URL(this.baseUrl).origin) {
+      throw new Error(`refusing to call ${new URL(url).origin}: gitkempt only talks to ${this.baseUrl}`);
+    }
+    this.onRequest?.(method, url);
     const headers = {
       accept: 'application/vnd.github+json',
       'x-github-api-version': '2022-11-28',
@@ -40,7 +61,7 @@ export class GitHubClient {
     if (this.token) headers.authorization = `Bearer ${this.token}`;
     if (body) headers['content-type'] = 'application/json';
 
-    const res = await this.fetch(this.url(path, params), {
+    const res = await this.fetch(url, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,

@@ -6,8 +6,11 @@ written to a folder on the machine (or runner) that ran it. The source is small
 and has zero dependencies, so you can check this yourself in a few minutes:
 every network call goes through [`src/github.js`](../src/github.js).
 
-The only write gitkempt can make is deleting already-merged branches, and only
-when you pass `--prune-merged` and confirm.
+The HTTP client refuses anything that isn't a `GET` to `api.github.com`. The
+only time writes are unlocked is when you pass `--prune-merged` and confirm,
+to delete branches that are already merged. Run with `--log-requests` to see
+every call. The strongest guarantee is a read-only token, because then GitHub
+itself rejects writes.
 
 ## Three ways to run it, from least to most access
 
