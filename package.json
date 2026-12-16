@@ -1,0 +1,36 @@
+{
+  "name": "gitkempt",
+  "version": "0.1.0",
+  "description": "Keep your GitHub tidy. Find stale branches, abandoned PRs, broken workflows and unused secrets in one report.",
+  "type": "module",
+  "bin": {
+    "gitkempt": "bin/gitkempt.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node bin/gitkempt.js",
+    "demo": "node scripts/demo.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "github",
+    "cleanup",
+    "stale-branches",
+    "stale-pull-requests",
+    "github-actions",
+    "health-check",
+    "audit",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gitkempt/gitkempt.git"
+  },
+  "license": "MIT"
+}

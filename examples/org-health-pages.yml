@@ -1,0 +1,45 @@
+# Weekly health check of a whole organization, published to GitHub Pages.
+#
+# The built-in GITHUB_TOKEN can't read other repos, so this uses a read-only
+# fine-grained token saved as the GITKEMPT_TOKEN secret. See docs/PERMISSIONS.md
+# for exactly which read permissions to tick. The token stays in your org's
+# secrets and is only sent to api.github.com.
+#
+# If the repo is public, the Pages site is public too. Use a private repo with
+# Pages visibility restricted, or skip the deploy job and keep the artifact.
+#
+# Copy to .github/workflows/gitkempt.yml in a repo of your org.
+name: gitkempt org report
+
+on:
+  schedule:
+    - cron: '0 8 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: gitkempt/gitkempt@main
+        with:
+          target: ${{ github.repository_owner }}
+          token: ${{ secrets.GITKEMPT_TOKEN }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: gitkempt-report
+
+  deploy:
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
