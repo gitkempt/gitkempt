@@ -86,7 +86,7 @@ export async function collectRepo(client, repo, opts, now = Date.now()) {
       () =>
         mapLimit(files, opts.concurrency, async (w) => {
           const res = await soft(() => client.get(`${base}/contents/${w.path}`, { ref: repo.default_branch }), 'workflow file');
-          const text = res.ok && res.value.content ? Buffer.from(res.value.content, 'base64').toString('utf8') : null;
+          const text = res.ok && res.value?.content ? Buffer.from(res.value.content, 'base64').toString('utf8') : null;
           return { path: w.path, workflowId: w.id, name: w.name, state: w.state, url: w.html_url, text };
         }),
       'workflow files',

@@ -200,7 +200,7 @@ export async function pruneMerged(client, report, { yes, stdout, stderr, c, inpu
   for (const f of report.findings) {
     if (!f.prunable) continue;
     if (!byRepo.has(f.repo)) byRepo.set(f.repo, []);
-    byRepo.get(f.repo).push(f.branch);
+    byRepo.get(f.repo).push({ branch: f.branch, sha: f.sha });
   }
   if (!byRepo.size) {
     stdout.write('No merged branches to prune.\n');
@@ -214,7 +214,7 @@ export async function pruneMerged(client, report, { yes, stdout, stderr, c, inpu
   let unlocked = false;
   try {
     for (const [repo, branches] of byRepo) {
-      stdout.write(`\n${c.bold(repo)}: ${branches.length} merged branch(es)\n${branches.map((b) => `  - ${b}`).join('\n')}\n`);
+      stdout.write(`\n${c.bold(repo)}: ${branches.length} merged branch(es)\n${branches.map((b) => `  - ${b.branch}`).join('\n')}\n`);
       if (rl) {
         const answer = (await rl.question('Delete these branches? [y/N] ')).trim().toLowerCase();
         if (answer !== 'y' && answer !== 'yes') {
@@ -227,9 +227,21 @@ export async function pruneMerged(client, report, { yes, stdout, stderr, c, inpu
         client.allowWrites?.();
         unlocked = true;
       }
-      for (const b of branches) {
+      for (const { branch: b, sha } of branches) {
+        const ref = b.split('/').map(encodeURIComponent).join('/');
         try {
-          await client.delete(`/repos/${repo}/git/refs/heads/${b.split('/').map(encodeURIComponent).join('/')}`);
+          // Re-check right before deleting: if someone pushed since the scan,
+          // the branch is no longer the merged commit we reported. Leave it.
+          const current = await client.get(`/repos/${repo}/branches/${ref}`);
+          if (sha && current?.commit?.sha !== sha) {
+            stdout.write(`  ${c.yellow('kept')}    ${b}: it changed since the scan\n`);
+            continue;
+          }
+          if (current?.protected) {
+            stdout.write(`  ${c.yellow('kept')}    ${b}: it is protected\n`);
+            continue;
+          }
+          await client.delete(`/repos/${repo}/git/refs/heads/${ref}`);
           stdout.write(`  ${c.green('deleted')} ${b}\n`);
         } catch (e) {
           stdout.write(`  ${c.red('failed')}  ${b}: ${e.message}\n`);

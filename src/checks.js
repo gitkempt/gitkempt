@@ -54,6 +54,9 @@ export function checkBranches(data, opts, now) {
     if (b.error || b.protected) continue;
     const url = `${repo.html_url}/tree/${encodeURIComponent(b.name)}`;
     const viaPr = mergedHeads.get(`${b.name}@${b.sha}`);
+    // Same commit as the default branch: most likely a branch someone just
+    // created and hasn't committed to yet. Never call that "merged".
+    if (!viaPr && b.aheadBy === 0 && b.behindBy === 0) continue;
     if (b.aheadBy === 0 || viaPr) {
       if (openHeads.has(b.name)) continue;
       out.push(
@@ -64,6 +67,7 @@ export function checkBranches(data, opts, now) {
           fix: 'Delete it. Enable "Automatically delete head branches" in repo settings to stop this coming back.',
           url,
           branch: b.name,
+          sha: b.sha,
           merged: true,
           prunable: true,
         }),
@@ -248,7 +252,9 @@ export function secretUsage(data) {
     inherit ||= inheritsSecrets(f.text);
     dynamic ||= hasDynamicSecretAccess(f.text);
   }
-  return { refs, inherit, dynamic, known: data.parts.workflowFiles?.ok === true };
+  // Only trust "unused" if every workflow file could actually be read.
+  const known = data.parts.workflowFiles?.ok === true && files.every((f) => f.text !== null);
+  return { refs, inherit, dynamic, known };
 }
 
 export function checkRepoSecrets(data, opts, now) {

@@ -121,10 +121,11 @@ test('cli prints a report, writes files and honours --fail-under', async () => {
   assert.match(await readFile(`${dir}/summary.md`, 'utf8'), /## gitkempt/);
 });
 
-test('prune refuses without a terminal or --yes, and deletes only merged branches with --yes', async () => {
+test('prune refuses without a terminal or --yes, re-checks the branch, and deletes only merged branches', async () => {
   const report = {
     findings: [
-      { repo: 'acme/api', branch: 'feature/done', prunable: true },
+      { repo: 'acme/api', branch: 'feature/done', sha: 'a1', prunable: true },
+      { repo: 'acme/api', branch: 'feature/moved', sha: 'old-sha', prunable: true },
       { repo: 'acme/api', branch: 'spike/old', prunable: false },
     ],
   };
@@ -135,6 +136,7 @@ test('prune refuses without a terminal or --yes, and deletes only merged branche
   assert.equal(client.deleted.length, 0);
   await pruneMerged(client, report, { yes: true, stdout: out, stderr: out, c });
   assert.deepEqual(client.deleted, ['/repos/acme/api/git/refs/heads/feature/done']);
+  assert.match(out.text, /kept\s+feature\/moved: it changed since the scan/);
 });
 
 test('client refuses writes unless explicitly allowed', async () => {

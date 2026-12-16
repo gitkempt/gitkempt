@@ -58,6 +58,7 @@ runs:
         NO_COLOR: '1'
       run: |
         set -euo pipefail
+        set -f # no glob expansion of user-supplied args
         extra=()
         if [ -n "$GK_FAIL_UNDER" ]; then extra+=(--fail-under "$GK_FAIL_UNDER"); fi
         # GK_ARGS is split on spaces on purpose so several flags can be passed.

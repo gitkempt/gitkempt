@@ -33,6 +33,7 @@ test('finds merged, squash-merged and stale branches, ignoring ones with open PR
   assert.ok(t.some((x) => x.startsWith('Branch `spike/old-idea` untouched for 400 days')));
   assert.ok(!t.some((x) => x.includes('feature/wip')), 'branch with open PR is not flagged');
   assert.ok(!t.some((x) => x.includes('main')));
+  assert.ok(!t.some((x) => x.includes('just-created')), 'a fresh branch identical to main is not "merged"');
 });
 
 test('finds abandoned PRs and groups zombie issues', async () => {
@@ -55,6 +56,13 @@ test('finds failing workflows, deprecated actions, retired runners and commands'
   assert.ok(t.includes('Runner `ubuntu-20.04` is retired in April 2025'));
   assert.ok(t.includes('Deprecated workflow command in .github/workflows/ci.yml'));
   assert.ok(t.includes('Workflow "Nightly" was disabled for inactivity'));
+});
+
+test('does not call secrets unused when a workflow file could not be read', async () => {
+  const client = new FakeGitHub();
+  delete client.data['/repos/acme/api/contents/.github/workflows/deploy.yml'];
+  const report = await scan(client, 'acme', {}, { now: NOW });
+  assert.ok(!titles(report, 'secrets').includes('Secret `OLD_AWS_KEY` is not referenced by any workflow'));
 });
 
 test('finds unused and unrotated secrets, repo and org level', async () => {
